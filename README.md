@@ -114,14 +114,32 @@ bash ashiato.sh segment <mapped.csv>
 ```
 
 ### ステップ4: 報告書生成・保存
-最終的な報告書を作成し、DB へ同期します。
+最終的な報告書を作成し、DB へ同期します。`--audience` オプションで読み手に応じた報告書を生成できます。
+
 ```bash
-# 報告書の生成
+# 校長向け報告書（デフォルト）
 bash ashiato.sh report evidence_*.json
+# → report_校長向け_YYYYMMDD.md
+
+# 保護者向け報告書（柔らかい文体・専門用語なし）
+PYTHONPATH=src python3 src/ashiato/usecase/generate_report.py \
+  --evidence evidence_*.json --audience parent
+# → report_保護者向け_YYYYMMDD.md
+
+# 寄付者向けインパクトレポート（児童名を自動匿名化）
+PYTHONPATH=src python3 src/ashiato/usecase/generate_report.py \
+  --evidence evidence_*.json --audience donor
+# → report_寄付者向け_YYYYMMDD.md
 
 # 成長記録の DB 保存（Supabase）
 bash ashiato.sh store evidence_*.json
 ```
+
+| `--audience` 値 | 対象読者 | 特徴 |
+|---|---|---|
+| `principal`（デフォルト） | 校長・教育委員会 | 指導要録3観点に沿った記述、ガイドラインRAG対応 |
+| `parent` | 保護者 | 専門用語を排した読みやすい文体、「〜さん」表記 |
+| `donor` | 支援者・寄付者 | 児童名を「お子さんA/B…」に自動匿名化、社会的インパクト重視 |
 
 ---
 
