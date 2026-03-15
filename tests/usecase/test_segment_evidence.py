@@ -11,6 +11,7 @@ from ashiato.usecase.segment_evidence import (
     build_transcript_per_child,
     get_children,
     load_meta_txt,
+    validate_evidence,
 )
 
 
@@ -163,3 +164,70 @@ class TestLoadMetaTxt:
             assert "location" not in result
         finally:
             os.unlink(path)
+
+
+# ---------------------------------------------------------------------------
+# validate_evidence
+# ---------------------------------------------------------------------------
+
+class TestValidateEvidence:
+    def _rows(self):
+        return [
+            {"speaker": "山田", "text": "カブトムシを探してみよう"},
+            {"speaker": "太郎", "text": "どこにいるの？"},
+            {"speaker": "山田", "text": "クヌギの木の近くかな"},
+            {"speaker": "太郎", "text": "あ、いた！"},
+            {"speaker": "山田", "text": "火起こし、できたね！"},
+        ]
+
+    def test_no_warnings_when_all_utterances_exist(self):
+        evidence = {
+            "知識・技能": [],
+            "思考・判断・表現": ["どこにいるの？"],
+            "主体的に学習に取り組む態度": [],
+        }
+        warnings = validate_evidence("太郎", evidence, self._rows(), "山田")
+        assert warnings == []
+
+    def test_warning_when_utterance_not_in_csv(self):
+        """CSVに存在しない発言（例示文の混入など）は警告を出す"""
+        evidence = {
+            "知識・技能": [],
+            "思考・判断・表現": ["なんでこっちの葉っぱだけ虫に食われてるんだろう"],
+            "主体的に学習に取り組む態度": [],
+        }
+        warnings = validate_evidence("太郎", evidence, self._rows(), "山田")
+        assert len(warnings) == 1
+        assert "CSVに存在しない発言" in warnings[0]
+        assert "なんでこっちの葉っぱだけ" in warnings[0]
+
+    def test_supporter_observation_prefix_stripped_for_matching(self):
+        """（支援者の観察）プレフィックス付きはプレフィックスを除いてCSV照合する"""
+        evidence = {
+            "知識・技能": ["（支援者の観察）火起こし、できたね！"],
+            "思考・判断・表現": [],
+            "主体的に学習に取り組む態度": [],
+        }
+        warnings = validate_evidence("太郎", evidence, self._rows(), "山田")
+        assert warnings == []
+
+    def test_supporter_utterances_included_in_actual_texts(self):
+        """支援者の発言もCSV照合対象に含まれる"""
+        evidence = {
+            "知識・技能": ["クヌギの木の近くかな"],
+            "思考・判断・表現": [],
+            "主体的に学習に取り組む態度": [],
+        }
+        # 支援者発言を根拠として使う場合（（支援者の観察）なし）は警告なし
+        warnings = validate_evidence("太郎", evidence, self._rows(), "山田")
+        assert warnings == []
+
+    def test_multiple_warnings_for_multiple_missing_utterances(self):
+        """複数の存在しない発言はそれぞれ警告を出す"""
+        evidence = {
+            "知識・技能": ["架空の発言1"],
+            "思考・判断・表現": ["架空の発言2"],
+            "主体的に学習に取り組む態度": [],
+        }
+        warnings = validate_evidence("太郎", evidence, self._rows(), "山田")
+        assert len(warnings) == 2
