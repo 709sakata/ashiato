@@ -188,6 +188,17 @@ def _run_stage2(
     lines.append(f"**日付**: {session_info['date']}  ")
     lines.append(f"**場所**: {session_info['location']}  ")
     lines.append(f"**活動**: {session_info['activity']}  ")
+    gps_summary = session_info.get("gps_summary")
+    if gps_summary:
+        dist = gps_summary.get("total_distance_m", 0)
+        dur  = gps_summary.get("duration_min", 0)
+        alt  = gps_summary.get("max_altitude_m", 0)
+        if audience == "principal":
+            lines.append(f"**GPS軌跡**: 移動距離 約{dist:.0f}m・活動時間 約{dur:.0f}分・最高高度 {alt:.0f}m  ")
+        elif audience == "parent":
+            lines.append(f"**活動範囲**: 約{dur:.0f}分かけて里山の中を約{dist:.0f}m歩き回りました！  ")
+        else:  # donor
+            lines.append(f"**探索距離**: 参加した子どもたちは約{dist:.0f}mを探索しました。  ")
     lines.append(f"**参加児童**: {', '.join(children)}（{len(children)}名）  ")
     lines.append(f"**支援者**: {supporter}  ")
     lines.append(f"**記録生成日**: {datetime.today().strftime('%Y年%m月%d日')}  ")

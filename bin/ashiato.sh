@@ -49,6 +49,12 @@ case "$CMD" in
     scp -q "$EVIDENCE_FILE" "${MAC_MINI}:/tmp/evidence_to_store.json"
     ssh "$MAC_MINI" "cd ~/scripts/ashiato && PYTHONPATH=src python3 src/usecase/store_session.py /tmp/evidence_to_store.json"
     ;;
+  gps)
+    # GPS トラックをローカルで DB に蓄積（Mac mini 不要）
+    GPS_DATE="${1:?使い方: bash ashiato.sh gps <YYYY-MM-DD> <logfile>}"
+    GPS_FILE="${2:?使い方: bash ashiato.sh gps <YYYY-MM-DD> <logfile>}"
+    python3 -m ashiato.usecase.store_gps_track --session-date "$GPS_DATE" "$GPS_FILE"
+    ;;
   plan)
     # 個別支援計画を生成
     python3 "${PROJECT_ROOT}/src/usecase/manage_support_plan.py" "$@"
@@ -71,7 +77,8 @@ case "$CMD" in
     echo "  bash ashiato.sh transcribe [wavファイル]          # 文字起こし"
     echo "  bash ashiato.sh segment <mapped.csv>             # Stage1: 切片化 → evidence.json"
     echo "  bash ashiato.sh report <evidence.json>           # Stage2: 報告書生成（DB参照自動）"
-    echo "  bash ashiato.sh store <evidence.json>            # DBに蓄積（成長記録の永続化）"
+    echo "  bash ashiato.sh store <evidence.json>            # DBに蓄積（成長記録の永続化）
+  bash ashiato.sh gps <YYYY-MM-DD> <logfile>      # GPS軌跡をDBに蓄積（.log/.nmea/.csv）"
     echo "  bash ashiato.sh plan --init --child <名前>       # 個別支援計画の初回作成"
     echo "  bash ashiato.sh plan --update --child <名前>     # 個別支援計画の四半期更新"
     echo "  bash ashiato.sh plan --show --child <名前>       # 現行計画の表示"
