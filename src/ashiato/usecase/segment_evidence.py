@@ -23,7 +23,13 @@ logger = logging.getLogger(__name__)
 def load_meta_txt(path: str) -> dict:
     """map_speakers.py が生成する _meta.txt を読み込んで session_info dict に変換"""
     meta: dict = {}
-    key_map = {"活動日": "date", "場所": "location", "活動内容": "activity", "学校種別": "school_type"}
+    key_map = {
+        "活動日": "date",
+        "場所": "location",
+        "活動内容": "activity",
+        "学校種別": "school_type",
+        "録音開始時刻": "recording_start",
+    }
     with open(path, encoding="utf-8") as f:
         for line in f:
             for jp, en in key_map.items():
@@ -134,7 +140,14 @@ def load_evidence_json(path: str) -> tuple[dict, str, list[str], dict, str, dict
     )
 
 
-def _run_stage1(rows: list[dict], children: list[str], session_info: dict, supporter: str, date_slug: str) -> tuple[str, dict[str, dict[str, list[str]]]]:
+def _run_stage1(
+    rows: list[dict],
+    children: list[str],
+    session_info: dict,
+    supporter: str,
+    date_slug: str,
+    gps_summary: dict | None = None,
+) -> tuple[str, dict[str, dict[str, list[str]]]]:
     """切片化を実行してevidence.jsonに保存し、パスとevidence dictを返す"""
     # ガイドラインRAGの初期化（有効化されている場合のみ）
     guidelines_retriever = None
@@ -170,6 +183,8 @@ def _run_stage1(rows: list[dict], children: list[str], session_info: dict, suppo
         print(f"  └─────────────────")
 
     evidence_path = f"evidence_{date_slug}.json"
+    if gps_summary:
+        session_info = {**session_info, "gps_summary": gps_summary}
     save_evidence_json(evidence_by_child, session_info, supporter, children, rows, evidence_path)
     print(f"\n💾 切片化結果を保存しました: {evidence_path}", file=sys.stderr)
     print(f"   → 内容を確認・修正後、Stage2を実行してください:", file=sys.stderr)
@@ -193,6 +208,10 @@ def main() -> None:
     parser.add_argument("--activity", default="自然観察・昼食調理・火起こし体験", help="活動内容")
     parser.add_argument("--supporter", default="山田", help="支援者名（除外用）")
     parser.add_argument("--school-type", choices=["小学校", "中学校"], default="小学校", help="学校種別")
+    parser.add_argument(
+        "--gps-track", default=None, metavar="GPS_FILE",
+        help="GPS ログファイル（.log/.nmea/.csv）を指定するとサマリーを evidence.json に含める",
+    )
     args = parser.parse_args()
 
     date_slug = datetime.today().strftime("%Y%m%d")
@@ -221,7 +240,21 @@ def main() -> None:
     print(f"👶 検出された児童: {', '.join(children)}")
     print(f"📊 総発言数: {len(rows)}件\n")
 
-    evidence_path, _ = _run_stage1(rows, children, session_info, args.supporter, date_slug)
+    # GPS サマリーをオプションで付加
+    gps_summary: dict | None = None
+    if args.gps_track:
+        try:
+            from ashiato.infra.gps_reader import compute_summary, load_gps_file
+            gps_points, gps_fmt = load_gps_file(args.gps_track)
+            gps_summary = compute_summary(gps_points)
+            print(f"📡 GPS 軌跡を読み込みました（{gps_fmt.upper()}, {len(gps_points)} ポイント）")
+            print(f"   総移動距離: {gps_summary['total_distance_m']:.0f} m / "
+                  f"活動時間: {gps_summary['duration_min']:.1f} 分 / "
+                  f"最高高度: {gps_summary['max_altitude_m']:.1f} m\n")
+        except (ValueError, OSError) as e:
+            print(f"⚠️  GPS ファイルの読み込みに失敗しました（スキップ）: {e}\n")
+
+    evidence_path, _ = _run_stage1(rows, children, session_info, args.supporter, date_slug, gps_summary)
     # 機械可読なパスを stdout に出力（シェルスクリプトが $(…) でキャプチャできる）
     print(evidence_path)
 

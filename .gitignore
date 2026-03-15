@@ -1,5 +1,6 @@
 # 音声・文字起こしデータ（個人情報）
 *.csv
+!tests/fixtures/*.csv
 *.mp3
 *.wav
 *.m4a

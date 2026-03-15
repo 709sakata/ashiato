@@ -70,6 +70,7 @@ def map_speakers(input_csv: str, output_csv: str | None = None) -> tuple[str, st
     location = input("活動場所（例：太子遊び冒険の森ASOBO・兵庫県揖保郡太子町）: ").strip()
     school_type_input = input("学校種別（小学校/中学校、Enterで小学校）: ").strip()
     school_type = school_type_input if school_type_input in ("小学校", "中学校") else "小学校"
+    recording_start = input("録音開始時刻（例：09:30、スキップはEnter）: ").strip()
 
     print("\n⏳ 活動内容をAIが抽出中...")
     csv_text = "\n".join([f"{r['speaker']}：{r['text']}" for r in rows])
@@ -118,6 +119,8 @@ def map_speakers(input_csv: str, output_csv: str | None = None) -> tuple[str, st
         f.write(f"場所: {location}\n")
         f.write(f"活動内容: {activity}\n")
         f.write(f"学校種別: {school_type}\n")
+        if recording_start:
+            f.write(f"録音開始時刻: {recording_start}\n")
         f.write("話者マッピング:\n")
         for orig, name in mapping.items():
             f.write(f"  {orig} → {name}\n")
