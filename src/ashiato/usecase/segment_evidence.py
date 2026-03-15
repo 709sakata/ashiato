@@ -69,6 +69,33 @@ def build_full_transcript(rows: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def validate_evidence(
+    child: str,
+    evidence: dict[str, list[str]],
+    rows: list[dict],
+    supporter: str,
+) -> list[str]:
+    """抽出された根拠発言がCSVの実発言に存在するか照合する。
+
+    Returns:
+        警告メッセージのリスト（空なら問題なし）
+    """
+    actual_texts: set[str] = set()
+    for r in rows:
+        if r["speaker"] in (child, supporter) and r.get("text"):
+            actual_texts.add(r["text"].strip())
+
+    warnings: list[str] = []
+    for viewpoint, utterances in evidence.items():
+        for u in utterances:
+            clean = u.replace("（支援者の観察）", "").strip()
+            if clean not in actual_texts:
+                warnings.append(
+                    f"⚠️  [{viewpoint}] CSVに存在しない発言（混入の可能性）: 「{clean}」"
+                )
+    return warnings
+
+
 def extract_evidence_per_viewpoint(
     child: str,
     transcript: str,
@@ -160,6 +187,13 @@ def _run_stage1(rows: list[dict], children: list[str], session_info: dict, suppo
             print(f"\n📋 [{i}/{len(children)}] {child}（{child_count}発言）: Stage1 切片化中...")
         evidence = extract_evidence_per_viewpoint(child, transcript, session_info, guidelines_retriever)
         evidence_by_child[child] = evidence
+
+        validation_warnings = validate_evidence(child, evidence, rows, supporter)
+        if validation_warnings:
+            print(f"  ⚠️  バリデーション警告（{child}）:")
+            for w in validation_warnings:
+                print(f"     {w}")
+            print(f"  → evidence_{date_slug}.json を確認・修正してからStage2を実行してください")
 
         print(f"  ┌─ 切片化結果（確認してください）")
         for v in VIEWPOINTS:
